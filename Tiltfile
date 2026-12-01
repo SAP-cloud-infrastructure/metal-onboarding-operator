@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Dev environment: metaldhcp + metal-onboarding-operator on a local kind cluster.
 # Bring-up:  make tilt-up
 # Tear-down: make tilt-down

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Build the manager binary
 FROM golang:1.27.4 AS builder
 ARG TARGETOS

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Package metalcluster implements InventoryProvider against MetalCluster CRs.
 // It replaces the NetBox-backed provider for clusters where argora populates
 // MetalCluster objects instead of querying NetBox directly.
