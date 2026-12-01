@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+// SPDX-License-Identifier: Apache-2.0
+
 // Fake Redfish BMC server for local Tilt development.
 // Serves GET /redfish/v1 over HTTPS (self-signed cert) with configurable
 // ServiceTag and ManagerType, allowing the moo controller to exercise the
