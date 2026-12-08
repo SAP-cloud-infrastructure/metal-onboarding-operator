@@ -229,7 +229,19 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 			return ctrl.Result{}, fmt.Errorf("create BMC %s: %w", rec.ServerName, err)
 		}
 	} else {
-		// BMC already exists — only update labels and handoff annotations.
+		// BMC already exists — sync labels, annotations, and spec fields from inventory.
+
+		// spec.access is immutable (CEL: self == oldSelf). Log a warning if the OOB IP
+		// has drifted so an operator can intervene; the BMC must be deleted manually
+		// and re-created to pick up the new IP.
+		if bmc.Spec.Endpoint != nil && bmc.Spec.Endpoint.IP != oobIP {
+			logf.FromContext(ctx).Info("BMC OOB IP has changed but spec.access is immutable; delete and recreate the BMC to apply the new IP",
+				"name", rec.ServerName,
+				"currentIP", bmc.Spec.Endpoint.IP.String(),
+				"desiredIP", oobIP.String(),
+			)
+		}
+
 		patch := client.MergeFrom(bmc.DeepCopy())
 		if bmc.Labels == nil {
 			bmc.Labels = map[string]string{}
@@ -243,6 +255,9 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 		bmc.Annotations[annotationInventoryGeneration] = strconv.FormatInt(rec.InventoryGeneration, 10)
 		if managerType != "" {
 			bmc.Annotations[annotationManagerType] = managerType
+		}
+		if rec.BMCHostname != "" {
+			bmc.Spec.Hostname = &rec.BMCHostname
 		}
 		if err := r.Patch(ctx, bmc, patch); err != nil {
 			return ctrl.Result{}, fmt.Errorf("patch BMC %s: %w", rec.ServerName, err)
