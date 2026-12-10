@@ -7,6 +7,7 @@ rules:
 - apiGroups:
   - baseboard.metal.ironcore.dev
   resources:
+  - bmccertificates
   - bmcusersets
   verbs:
   - create

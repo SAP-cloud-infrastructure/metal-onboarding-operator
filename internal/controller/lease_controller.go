@@ -70,6 +70,9 @@ type LeaseController struct {
 	// BMCUserSet holds the template config for BMCUserSet objects created per node.
 	// When nil, no BMCUserSet is created (e.g. in tests or when not configured).
 	BMCUserSet *BMCUserSetConfig
+	// BMCCertificate holds the template config for BMCCertificate objects created per BMC.
+	// When nil, no BMCCertificate is created (e.g. in tests or when not configured).
+	BMCCertificate *BMCCertificateConfig
 }
 
 // BMCUserSetConfig holds the template fields written into each BMCUserSet created by moo.
@@ -84,10 +87,27 @@ type BMCUserSetConfig struct {
 	CredentialSecretNamespace string
 }
 
+// BMCCertificateConfig holds the template fields written into each BMCCertificate created by moo.
+// All fields map 1:1 to the corresponding BMCCertificate spec fields.
+type BMCCertificateConfig struct {
+	SignerName    string
+	RenewalWindow metav1.Duration
+	AutoApprove   *bool
+	CommonName    string
+	DNSNames      []string
+	// CSR subject fields (X.509 O, OU, C, ST, L). Left zero when not configured.
+	Organization       string
+	OrganizationalUnit string
+	Country            string
+	State              string
+	City               string
+}
+
 // +kubebuilder:rbac:groups=dhcp.metal.ironcore.dev,resources=leases,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups=metal.ironcore.dev,resources=bmcs,verbs=get;list;watch;create;update;patch
 // +kubebuilder:rbac:groups=onboarding.metal.ironcore.dev,resources=metalclusters,verbs=get;list;watch
 // +kubebuilder:rbac:groups=baseboard.metal.ironcore.dev,resources=bmcusersets,verbs=get;list;watch;create
+// +kubebuilder:rbac:groups=baseboard.metal.ironcore.dev,resources=bmccertificates,verbs=get;list;watch;create
 
 // Reconcile drives the full onboarding workflow for a single Lease in one pass.
 // The reconciler is fully idempotent: if a BMC CR already exists for the server, the
@@ -271,6 +291,24 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 		return ctrl.Result{}, fmt.Errorf("reconcile BMCUserSet %s: %w", rec.ServerName, err)
 	}
 
+	// Create the BMCCertificate only once the BMC is Enabled. The metal-operator
+	// populates status.state asynchronously after the BMC CR is created, so re-fetch
+	// the current status and requeue until it reaches Enabled.
+	if r.BMCCertificate != nil {
+		current := &metalv1alpha1.BMC{}
+		if err := r.Get(ctx, types.NamespacedName{Name: rec.ServerName}, current); err != nil {
+			return ctrl.Result{}, fmt.Errorf("get BMC %s for certificate gating: %w", rec.ServerName, err)
+		}
+		if current.Status.State != metalv1alpha1.BMCStateEnabled {
+			logf.FromContext(ctx).Info("BMC not yet Enabled, requeuing for certificate",
+				"name", rec.ServerName, "state", current.Status.State)
+			return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
+		}
+		if err := r.reconcileBMCCertificate(ctx, rec.ServerName); err != nil {
+			return ctrl.Result{}, fmt.Errorf("reconcile BMCCertificate %s: %w", rec.ServerName, err)
+		}
+	}
+
 	return ctrl.Result{}, nil
 }
 
@@ -326,6 +364,68 @@ func (r *LeaseController) reconcileBMCUserSet(ctx context.Context, bmcName strin
 	}
 	logf.FromContext(ctx).Info("Created BMCUserSet", "name", bmcName)
 	return nil
+}
+
+// reconcileBMCCertificate creates a BMCCertificate for the given BMC name if one does not exist.
+// It is a no-op when BMCCertificate config is not set on the controller.
+func (r *LeaseController) reconcileBMCCertificate(ctx context.Context, bmcName string) error {
+	if r.BMCCertificate == nil {
+		return nil
+	}
+	cfg := r.BMCCertificate
+
+	existing := &baseboardv1alpha1.BMCCertificate{}
+	err := r.Get(ctx, types.NamespacedName{Name: bmcName}, existing)
+	if err == nil {
+		return nil
+	}
+	if !apierrors.IsNotFound(err) {
+		return fmt.Errorf("get BMCCertificate %s: %w", bmcName, err)
+	}
+
+	cert := &baseboardv1alpha1.BMCCertificate{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: bmcName,
+		},
+		Spec: baseboardv1alpha1.BMCCertificateSpec{
+			BMCRef:        &corev1.LocalObjectReference{Name: bmcName},
+			SignerName:    cfg.SignerName,
+			RenewalWindow: cfg.RenewalWindow,
+		},
+	}
+	if cfg.AutoApprove != nil {
+		cert.Spec.AutoApprove = cfg.AutoApprove
+	}
+	if cfg.CommonName != "" {
+		cert.Spec.CommonName = cfg.CommonName
+	}
+	if len(cfg.DNSNames) > 0 {
+		cert.Spec.DNSNames = cfg.DNSNames
+	}
+	if subject := buildCSRSubject(cfg); subject != nil {
+		cert.Spec.CSRSubject = subject
+	}
+	if err := r.Create(ctx, cert); err != nil {
+		return fmt.Errorf("create BMCCertificate %s: %w", bmcName, err)
+	}
+	logf.FromContext(ctx).Info("Created BMCCertificate", "name", bmcName)
+	return nil
+}
+
+// buildCSRSubject returns a CSRSubjectSpec from the configured subject fields,
+// or nil when none are set.
+func buildCSRSubject(cfg *BMCCertificateConfig) *baseboardv1alpha1.CSRSubjectSpec {
+	if cfg.Organization == "" && cfg.OrganizationalUnit == "" && cfg.Country == "" &&
+		cfg.State == "" && cfg.City == "" {
+		return nil
+	}
+	return &baseboardv1alpha1.CSRSubjectSpec{
+		Organization:       cfg.Organization,
+		OrganizationalUnit: cfg.OrganizationalUnit,
+		Country:            cfg.Country,
+		State:              cfg.State,
+		City:               cfg.City,
+	}
 }
 
 // patchLeaseAnnotation sets metal.cloud.sap/onboarding-state on the Lease.
