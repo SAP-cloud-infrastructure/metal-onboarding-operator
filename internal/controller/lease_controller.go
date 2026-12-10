@@ -87,14 +87,14 @@ type BMCUserSetConfig struct {
 	CredentialSecretNamespace string
 }
 
-// BMCCertificateConfig holds the template fields written into each BMCCertificate created by moo.
-// All fields map 1:1 to the corresponding BMCCertificate spec fields.
+// BMCCertificateConfig holds the operator-level template fields for each BMCCertificate
+// created by moo. Per-BMC fields (CommonName, DNS/IP SANs) are derived from the BMC itself:
+// the maintenance-operator falls back to the BMC hostname for CommonName, and moo populates
+// the SANs from the BMC hostname and OOB IP at creation time.
 type BMCCertificateConfig struct {
 	SignerName    string
 	RenewalWindow metav1.Duration
 	AutoApprove   *bool
-	CommonName    string
-	DNSNames      []string
 	// CSR subject fields (X.509 O, OU, C, ST, L). Left zero when not configured.
 	Organization       string
 	OrganizationalUnit string
@@ -304,7 +304,7 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 				"name", rec.ServerName, "state", current.Status.State)
 			return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
 		}
-		if err := r.reconcileBMCCertificate(ctx, rec.ServerName); err != nil {
+		if err := r.reconcileBMCCertificate(ctx, rec.ServerName, rec.BMCHostname, rec.OOBIP); err != nil {
 			return ctrl.Result{}, fmt.Errorf("reconcile BMCCertificate %s: %w", rec.ServerName, err)
 		}
 	}
@@ -366,9 +366,13 @@ func (r *LeaseController) reconcileBMCUserSet(ctx context.Context, bmcName strin
 	return nil
 }
 
-// reconcileBMCCertificate creates a BMCCertificate for the given BMC name if one does not exist.
+// reconcileBMCCertificate creates a BMCCertificate for the given BMC if one does not exist.
 // It is a no-op when BMCCertificate config is not set on the controller.
-func (r *LeaseController) reconcileBMCCertificate(ctx context.Context, bmcName string) error {
+//
+// The CSR Subject Alternative Names are derived per-BMC from the BMC's own hostname and OOB IP
+// (the maintenance-operator uses spec.dnsNames/ipAddresses as-is, with no auto-derivation).
+// CommonName is left unset: the maintenance-operator falls back to the BMC hostname.
+func (r *LeaseController) reconcileBMCCertificate(ctx context.Context, bmcName, bmcHostname, oobIP string) error {
 	if r.BMCCertificate == nil {
 		return nil
 	}
@@ -396,11 +400,11 @@ func (r *LeaseController) reconcileBMCCertificate(ctx context.Context, bmcName s
 	if cfg.AutoApprove != nil {
 		cert.Spec.AutoApprove = cfg.AutoApprove
 	}
-	if cfg.CommonName != "" {
-		cert.Spec.CommonName = cfg.CommonName
+	if bmcHostname != "" {
+		cert.Spec.DNSNames = []string{bmcHostname}
 	}
-	if len(cfg.DNSNames) > 0 {
-		cert.Spec.DNSNames = cfg.DNSNames
+	if oobIP != "" {
+		cert.Spec.IPAddresses = []string{oobIP}
 	}
 	if subject := buildCSRSubject(cfg); subject != nil {
 		cert.Spec.CSRSubject = subject
@@ -408,7 +412,8 @@ func (r *LeaseController) reconcileBMCCertificate(ctx context.Context, bmcName s
 	if err := r.Create(ctx, cert); err != nil {
 		return fmt.Errorf("create BMCCertificate %s: %w", bmcName, err)
 	}
-	logf.FromContext(ctx).Info("Created BMCCertificate", "name", bmcName)
+	logf.FromContext(ctx).Info("Created BMCCertificate", "name", bmcName,
+		"dnsNames", cert.Spec.DNSNames, "ipAddresses", cert.Spec.IPAddresses)
 	return nil
 }
 

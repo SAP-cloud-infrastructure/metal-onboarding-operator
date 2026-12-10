@@ -45,12 +45,6 @@ spec:
         - --bmc-certificate-signer-name={{ .Values.bmcCertificate.signerName }}
         - --bmc-certificate-renewal-window={{ .Values.bmcCertificate.renewalWindow }}
         - --bmc-certificate-auto-approve={{ .Values.bmcCertificate.autoApprove }}
-        {{- if .Values.bmcCertificate.commonName }}
-        - --bmc-certificate-common-name={{ .Values.bmcCertificate.commonName }}
-        {{- end }}
-        {{- if .Values.bmcCertificate.dnsNames }}
-        - --bmc-certificate-dns-names={{ .Values.bmcCertificate.dnsNames }}
-        {{- end }}
         {{- if .Values.bmcCertificate.csrSubject.organization }}
         - --bmc-certificate-org={{ .Values.bmcCertificate.csrSubject.organization }}
         {{- end }}

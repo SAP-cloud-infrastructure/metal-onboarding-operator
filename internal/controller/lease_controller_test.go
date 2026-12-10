@@ -377,10 +377,12 @@ var _ = Describe("LeaseController BMCCertificate creation (fake client)", func()
 	}
 
 	It("creates a BMCCertificate when the BMC is Enabled", func() {
+		const bmcHostname = "cert-server.bmc.example.com"
 		inv := &fakeInventory{record: &provider.InventoryRecord{
 			ClusterGate: provider.ClusterGateBelongs,
 			ServerName:  serverName,
 			OOBIP:       testIP,
+			BMCHostname: bmcHostname,
 		}}
 		lease := newLease("lease-cert-ok")
 		s := newFakeScheme()
@@ -407,6 +409,11 @@ var _ = Describe("LeaseController BMCCertificate creation (fake client)", func()
 		Expect(cert.Spec.RenewalWindow.Duration).To(Equal(720 * time.Hour))
 		Expect(cert.Spec.BMCRef).NotTo(BeNil())
 		Expect(cert.Spec.BMCRef.Name).To(Equal(serverName))
+		// SANs are derived per-BMC from the BMC hostname and OOB IP; CommonName is left
+		// unset so the maintenance-operator falls back to the BMC hostname.
+		Expect(cert.Spec.DNSNames).To(Equal([]string{bmcHostname}))
+		Expect(cert.Spec.IPAddresses).To(Equal([]string{testIP}))
+		Expect(cert.Spec.CommonName).To(BeEmpty())
 	})
 
 	It("does not create a BMCCertificate and requeues when the BMC is not Enabled", func() {

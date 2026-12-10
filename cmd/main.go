@@ -78,8 +78,6 @@ func main() {
 	var bmcCertificateSignerName string
 	var bmcCertificateRenewalWindow time.Duration
 	var bmcCertificateAutoApprove bool
-	var bmcCertificateCommonName string
-	var bmcCertificateDNSNames string
 	var bmcCertificateOrg string
 	var bmcCertificateOrgUnit string
 	var bmcCertificateCountry string
@@ -137,10 +135,6 @@ func main() {
 	flag.BoolVar(&bmcCertificateAutoApprove, "bmc-certificate-auto-approve", false,
 		"Whether the maintenance operator auto-approves its own CSR. "+
 			"Set true only in isolated, trusted environments.")
-	flag.StringVar(&bmcCertificateCommonName, "bmc-certificate-common-name", "",
-		"Common Name (CN) for the CSR. When empty, defaults to the BMC hostname.")
-	flag.StringVar(&bmcCertificateDNSNames, "bmc-certificate-dns-names", "",
-		"Comma-separated list of DNS Subject Alternative Names to include in the CSR.")
 	flag.StringVar(&bmcCertificateOrg, "bmc-certificate-org", "",
 		"CSR subject Organization (O).")
 	flag.StringVar(&bmcCertificateOrgUnit, "bmc-certificate-org-unit", "",
@@ -249,8 +243,6 @@ func main() {
 			bmcCertificateSignerName,
 			bmcCertificateRenewalWindow,
 			bmcCertificateAutoApprove,
-			bmcCertificateCommonName,
-			bmcCertificateDNSNames,
 			bmcCertificateOrg,
 			bmcCertificateOrgUnit,
 			bmcCertificateCountry,
@@ -315,23 +307,15 @@ func buildBMCCertificateConfig(
 	signerName string,
 	renewalWindow time.Duration,
 	autoApprove bool,
-	commonName, dnsNames, org, orgUnit, country, state, city string,
+	org, orgUnit, country, state, city string,
 ) *controller.BMCCertificateConfig {
 	if signerName == "" {
 		return nil
-	}
-	var names []string
-	for _, n := range splitComma(dnsNames) {
-		if n != "" {
-			names = append(names, n)
-		}
 	}
 	return &controller.BMCCertificateConfig{
 		SignerName:         signerName,
 		RenewalWindow:      metav1.Duration{Duration: renewalWindow},
 		AutoApprove:        &autoApprove,
-		CommonName:         commonName,
-		DNSNames:           names,
 		Organization:       org,
 		OrganizationalUnit: orgUnit,
 		Country:            country,
