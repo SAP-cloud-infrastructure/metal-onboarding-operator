@@ -14,12 +14,15 @@ import (
 	metalv1alpha1 "github.com/ironcore-dev/metal-operator/api/v1alpha1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	baseboardv1alpha1 "github.com/ironcore-dev/metal-maintenance-operator/api/baseboard/v1alpha1"
 
 	onboardingv1alpha1 "github.com/SAP-cloud-infrastructure/metal-onboarding-operator/api/v1alpha1"
 	dhcpshim "github.com/SAP-cloud-infrastructure/metal-onboarding-operator/internal/dhcp"
@@ -64,6 +67,7 @@ func newFakeScheme() *runtime.Scheme {
 	s := runtime.NewScheme()
 	_ = dhcpshim.AddToScheme(s)
 	_ = metalv1alpha1.AddToScheme(s)
+	_ = baseboardv1alpha1.AddToScheme(s)
 	return s
 }
 
@@ -336,6 +340,181 @@ var _ = Describe("LeaseController annotation tests (fake client)", func() {
 		Expect(updated.Annotations).To(HaveKeyWithValue(annotationOnboardState, onboardStateSerialNotFound))
 	})
 })
+
+var _ = Describe("LeaseController BMCCertificate creation (fake client)", func() {
+	const (
+		testMAC    = "aa:bb:cc:dd:ee:ff"
+		testIP     = "10.0.0.1"
+		serverName = "cert-server"
+		signer     = "clusterissuers.cert-manager.io/my-issuer"
+	)
+
+	var srv *httptest.Server
+	BeforeEach(func() {
+		srv = fakeRedfishServer("iDRAC")
+	})
+	AfterEach(func() { srv.Close() })
+
+	newLease := func(name string) *dhcpshim.Lease {
+		return &dhcpshim.Lease{
+			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Spec:       dhcpshim.LeaseSpec{MACAddress: testMAC, IP: testIP},
+		}
+	}
+
+	// enabledBMC returns a BMC CR already in the Enabled state so the certificate
+	// gate passes on the first reconcile.
+	enabledBMC := func() *metalv1alpha1.BMC {
+		return &metalv1alpha1.BMC{
+			ObjectMeta: metav1.ObjectMeta{Name: serverName},
+			Status:     metalv1alpha1.BMCStatus{State: metalv1alpha1.BMCStateEnabled},
+		}
+	}
+
+	certConfig := &BMCCertificateConfig{
+		SignerName:    signer,
+		RenewalWindow: metav1.Duration{Duration: 720 * time.Hour},
+	}
+
+	It("creates a BMCCertificate when the BMC is Enabled", func() {
+		const bmcHostname = "cert-server.bmc.example.com"
+		inv := &fakeInventory{record: &provider.InventoryRecord{
+			ClusterGate: provider.ClusterGateBelongs,
+			ServerName:  serverName,
+			OOBIP:       testIP,
+			BMCHostname: bmcHostname,
+		}}
+		lease := newLease("lease-cert-ok")
+		s := newFakeScheme()
+		cl := fake.NewClientBuilder().WithScheme(s).
+			WithObjects(lease, enabledBMC()).
+			WithStatusSubresource(&metalv1alpha1.BMC{}).
+			Build()
+		r := &LeaseController{
+			Client:            cl,
+			Scheme:            s,
+			InventoryProvider: inv,
+			RedfishBaseURL:    srv.URL,
+			BMCCertificate:    certConfig,
+		}
+
+		_, err := r.Reconcile(context.Background(), ctrl.Request{
+			NamespacedName: types.NamespacedName{Name: "lease-cert-ok"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		cert := &baseboardv1alpha1.BMCCertificate{}
+		Expect(cl.Get(context.Background(), types.NamespacedName{Name: serverName}, cert)).To(Succeed())
+		Expect(cert.Spec.SignerName).To(Equal(signer))
+		Expect(cert.Spec.RenewalWindow.Duration).To(Equal(720 * time.Hour))
+		Expect(cert.Spec.BMCRef).NotTo(BeNil())
+		Expect(cert.Spec.BMCRef.Name).To(Equal(serverName))
+		// SANs are derived per-BMC from the BMC hostname and OOB IP; CommonName is left
+		// unset so the maintenance-operator falls back to the BMC hostname.
+		Expect(cert.Spec.DNSNames).To(Equal([]string{bmcHostname}))
+		Expect(cert.Spec.IPAddresses).To(Equal([]string{testIP}))
+		Expect(cert.Spec.CommonName).To(BeEmpty())
+	})
+
+	It("does not create a BMCCertificate and requeues when the BMC is not Enabled", func() {
+		inv := &fakeInventory{record: &provider.InventoryRecord{
+			ClusterGate: provider.ClusterGateBelongs,
+			ServerName:  serverName,
+			OOBIP:       testIP,
+		}}
+		lease := newLease("lease-cert-pending")
+		s := newFakeScheme()
+		// No pre-existing BMC: the controller creates it with empty status.
+		cl := fake.NewClientBuilder().WithScheme(s).
+			WithObjects(lease).
+			WithStatusSubresource(&metalv1alpha1.BMC{}).
+			Build()
+		r := &LeaseController{
+			Client:            cl,
+			Scheme:            s,
+			InventoryProvider: inv,
+			RedfishBaseURL:    srv.URL,
+			BMCCertificate:    certConfig,
+		}
+
+		result, err := r.Reconcile(context.Background(), ctrl.Request{
+			NamespacedName: types.NamespacedName{Name: "lease-cert-pending"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.RequeueAfter).To(BeNumerically(">", 0))
+
+		cert := &baseboardv1alpha1.BMCCertificate{}
+		err = cl.Get(context.Background(), types.NamespacedName{Name: serverName}, cert)
+		Expect(apierrors.IsNotFound(err)).To(BeTrue())
+	})
+
+	It("does not create a BMCCertificate when no config is set", func() {
+		inv := &fakeInventory{record: &provider.InventoryRecord{
+			ClusterGate: provider.ClusterGateBelongs,
+			ServerName:  serverName,
+			OOBIP:       testIP,
+		}}
+		lease := newLease("lease-cert-nil")
+		s := newFakeScheme()
+		cl := fake.NewClientBuilder().WithScheme(s).
+			WithObjects(lease, enabledBMC()).
+			WithStatusSubresource(&metalv1alpha1.BMC{}).
+			Build()
+		r := &LeaseController{
+			Client:            cl,
+			Scheme:            s,
+			InventoryProvider: inv,
+			RedfishBaseURL:    srv.URL,
+			// BMCCertificate intentionally nil.
+		}
+
+		_, err := r.Reconcile(context.Background(), ctrl.Request{
+			NamespacedName: types.NamespacedName{Name: "lease-cert-nil"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		certList := &baseboardv1alpha1.BMCCertificateList{}
+		Expect(cl.List(context.Background(), certList)).To(Succeed())
+		Expect(certList.Items).To(BeEmpty())
+
+		// Onboarding still completes.
+		updated := &dhcpshim.Lease{}
+		Expect(cl.Get(context.Background(), types.NamespacedName{Name: "lease-cert-nil"}, updated)).To(Succeed())
+		Expect(updated.Annotations).To(HaveKeyWithValue(annotationOnboardState, onboardStateComplete))
+	})
+
+	It("is idempotent: reconciling twice produces one BMCCertificate", func() {
+		inv := &fakeInventory{record: &provider.InventoryRecord{
+			ClusterGate: provider.ClusterGateBelongs,
+			ServerName:  serverName,
+			OOBIP:       testIP,
+		}}
+		lease := newLease("lease-cert-idem")
+		s := newFakeScheme()
+		cl := fake.NewClientBuilder().WithScheme(s).
+			WithObjects(lease, enabledBMC()).
+			WithStatusSubresource(&metalv1alpha1.BMC{}).
+			Build()
+		r := &LeaseController{
+			Client:            cl,
+			Scheme:            s,
+			InventoryProvider: inv,
+			RedfishBaseURL:    srv.URL,
+			BMCCertificate:    certConfig,
+		}
+
+		req := ctrl.Request{NamespacedName: types.NamespacedName{Name: "lease-cert-idem"}}
+		for range 2 {
+			_, err := r.Reconcile(context.Background(), req)
+			Expect(err).NotTo(HaveOccurred())
+		}
+
+		certList := &baseboardv1alpha1.BMCCertificateList{}
+		Expect(cl.List(context.Background(), certList)).To(Succeed())
+		Expect(certList.Items).To(HaveLen(1))
+	})
+})
+
 var _ = Describe("LeaseController integration tests (envtest)", func() {
 	const (
 		testMAC        = "aa:bb:cc:dd:ee:ff"

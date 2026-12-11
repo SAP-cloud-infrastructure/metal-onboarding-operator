@@ -54,6 +54,21 @@ bmcUserSet:
   rotationPeriod: 720h
   credentialSecretNamespace: metal-servers
 
+# bmcCertificate controls whether moo creates a BMCCertificate per BMC once the BMC
+# reaches status.state == Enabled. When signerName is empty (default), no BMCCertificate
+# is created. The BMCCertificate CRD is provided by metal-maintenance-operator.
+# The certificate's CommonName and SANs are derived per-BMC (hostname + OOB IP), not set here.
+bmcCertificate:
+  signerName: ""
+  renewalWindow: 720h
+  autoApprove: false
+  csrSubject:
+    organization: ""
+    organizationalUnit: ""
+    country: ""
+    state: ""
+    city: ""
+
 resources:
   requests:
     cpu: 10m

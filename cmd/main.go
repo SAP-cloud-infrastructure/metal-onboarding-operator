@@ -75,6 +75,16 @@ func main() {
 	var bmcUserSetRotationPeriod time.Duration
 	var bmcUserSetCredentialSecretNamespace string
 
+	// BMCCertificate config — when signerName is empty, no BMCCertificate is created.
+	var bmcCertificateSignerName string
+	var bmcCertificateRenewalWindow time.Duration
+	var bmcCertificateAutoApprove bool
+	var bmcCertificateOrg string
+	var bmcCertificateOrgUnit string
+	var bmcCertificateCountry string
+	var bmcCertificateState string
+	var bmcCertificateCity string
+
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
@@ -120,6 +130,26 @@ func main() {
 	flag.StringVar(&bmcUserSetCredentialSecretNamespace, "bmc-userset-credential-secret-namespace", "metal-servers",
 		"Namespace in which stable credential Secrets are created by the BMCUserSet.")
 
+	flag.StringVar(&bmcCertificateSignerName, "bmc-certificate-signer-name", "",
+		"Signer to request when creating the BMCCertificate CSR (e.g. "+
+			"clusterissuers.cert-manager.io/my-issuer or metal.ironcore.dev/bmc-https). "+
+			"When empty, no BMCCertificate is created.")
+	flag.DurationVar(&bmcCertificateRenewalWindow, "bmc-certificate-renewal-window", 720*time.Hour,
+		"How far before expiry to begin certificate renewal.")
+	flag.BoolVar(&bmcCertificateAutoApprove, "bmc-certificate-auto-approve", false,
+		"Whether the maintenance operator auto-approves its own CSR. "+
+			"Set true only in isolated, trusted environments.")
+	flag.StringVar(&bmcCertificateOrg, "bmc-certificate-org", "",
+		"CSR subject Organization (O).")
+	flag.StringVar(&bmcCertificateOrgUnit, "bmc-certificate-org-unit", "",
+		"CSR subject Organizational Unit (OU).")
+	flag.StringVar(&bmcCertificateCountry, "bmc-certificate-country", "",
+		"CSR subject Country (C), two-letter ISO 3166-1 code.")
+	flag.StringVar(&bmcCertificateState, "bmc-certificate-state", "",
+		"CSR subject State/Province (ST).")
+	flag.StringVar(&bmcCertificateCity, "bmc-certificate-city", "",
+		"CSR subject City/Locality (L).")
+
 	opts := zap.Options{
 		Development: true,
 	}
@@ -133,6 +163,9 @@ func main() {
 	}
 	if bmcUserSetSetupCredentialRefName == "" {
 		setupLog.Info("--bmc-userset-setup-credential-ref-name not set; BMCUserSet creation disabled")
+	}
+	if bmcCertificateSignerName == "" {
+		setupLog.Info("--bmc-certificate-signer-name not set; BMCCertificate creation disabled")
 	}
 
 	disableHTTP2 := func(c *tls.Config) {
@@ -211,6 +244,16 @@ func main() {
 			bmcUserSetRotationPeriod,
 			bmcUserSetCredentialSecretNamespace,
 		),
+		BMCCertificate: buildBMCCertificateConfig(
+			bmcCertificateSignerName,
+			bmcCertificateRenewalWindow,
+			bmcCertificateAutoApprove,
+			bmcCertificateOrg,
+			bmcCertificateOrgUnit,
+			bmcCertificateCountry,
+			bmcCertificateState,
+			bmcCertificateCity,
+		),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Lease")
 		os.Exit(1)
@@ -262,6 +305,27 @@ func buildBMCUserSetConfig(
 		RoleID:                    roleID,
 		RotationPeriod:            metav1.Duration{Duration: rotationPeriod},
 		CredentialSecretNamespace: credentialSecretNamespace,
+	}
+}
+
+func buildBMCCertificateConfig(
+	signerName string,
+	renewalWindow time.Duration,
+	autoApprove bool,
+	org, orgUnit, country, state, city string,
+) *controller.BMCCertificateConfig {
+	if signerName == "" {
+		return nil
+	}
+	return &controller.BMCCertificateConfig{
+		SignerName:         signerName,
+		RenewalWindow:      metav1.Duration{Duration: renewalWindow},
+		AutoApprove:        &autoApprove,
+		Organization:       org,
+		OrganizationalUnit: orgUnit,
+		Country:            country,
+		State:              state,
+		City:               city,
 	}
 }
 
