@@ -8,6 +8,8 @@ github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261123112144-07bd42b2f697
 github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261123112144-07bd42b2f697/go.mod h1:eZ7vJOQ+pJEoGOV5nXNQUaf/vSzsM+dJD42tGyQRqwo=
 github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261208164530-2687f784c38e h1:2TkwhEI3QU6VtZVJtnf8/DEiGC1Q7wKtiCBaZr5FN7c=
 github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261208164530-2687f784c38e/go.mod h1:yXXxu6+ya4fvs5ay5QF+20ZBGra7vmrXCIkKLEDxw/A=
+github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261211123424-38019167cf23 h1:PwWmLYtZcgbAOeqx3lk1XdGPCUCHxiHsQgkyAdQA3/A=
+github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261211123424-38019167cf23/go.mod h1:yXXxu6+ya4fvs5ay5QF+20ZBGra7vmrXCIkKLEDxw/A=
 github.com/antlr4-go/antlr/v4 v4.13.1 h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=
 github.com/antlr4-go/antlr/v4 v4.13.1/go.mod h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
