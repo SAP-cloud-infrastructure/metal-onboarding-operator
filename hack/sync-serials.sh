@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+# SPDX-License-Identifier: Apache-2.0
+#
 # Fetches serial numbers via Redfish through a kubectl proxy pod and updates Netbox.
 #
 # Usage:
