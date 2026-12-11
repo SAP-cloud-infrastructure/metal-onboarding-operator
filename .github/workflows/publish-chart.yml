@@ -69,6 +69,15 @@ jobs:
           fi
           echo "version=$CHART_VERSION" >> $GITHUB_OUTPUT
 
+      - name: Install yq
+        run: |
+          curl -fsSL https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64 -o /usr/local/bin/yq && chmod a+x /usr/local/bin/yq
+
+      - name: Pin container image tag in chart values
+        run: |
+          IMAGE_TAG=sha-$(echo ${{ github.sha }} | cut -c1-7)
+          yq -i '.image.tag = "'$IMAGE_TAG'"' charts/metal-onboarding-operator/values.yaml
+
       - name: Package Helm chart
         run: |
           helm package charts/metal-onboarding-operator --version ${{ steps.chart_version.outputs.version }}
