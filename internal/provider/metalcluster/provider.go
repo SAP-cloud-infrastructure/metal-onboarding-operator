@@ -11,6 +11,7 @@ import (
 	"maps"
 	"strings"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	onboardingv1alpha1 "github.com/SAP-cloud-infrastructure/metal-onboarding-operator/api/v1alpha1"
@@ -23,28 +24,33 @@ var _ provider.InventoryProvider = (*Provider)(nil)
 // The OOB IP is not stored in MetalCluster (it comes from the DHCP lease);
 // callers must set it separately via WithOOBIP before using the returned InventoryRecord.
 type Provider struct {
-	client      client.Client
-	clusterName string // name of the MetalCluster CR to look up
+	client       client.Client
+	clusterNames []string // names of the MetalCluster CRs to look up, in order
 }
 
 // New returns a MetalCluster-backed InventoryProvider.
-// clusterName is the metadata.name of the MetalCluster CR in the cluster.
-func New(c client.Client, clusterName string) *Provider {
-	return &Provider{client: c, clusterName: clusterName}
+// clusterNames are the metadata.name values of the MetalCluster CRs to search, in order.
+func New(c client.Client, clusterNames []string) *Provider {
+	return &Provider{client: c, clusterNames: clusterNames}
 }
 
 // LookupBySerial finds the ServerEntry whose Serial matches (case-insensitive).
-// Returns ErrNotFound when no entry matches.
+// Searches all configured MetalCluster CRs in order; returns ErrNotFound when no entry matches.
 func (p *Provider) LookupBySerial(ctx context.Context, serial string) (*provider.InventoryRecord, error) {
-	mc, err := p.getMetalCluster(ctx)
-	if err != nil {
-		return nil, err
-	}
 	serial = strings.ToUpper(serial)
-	for _, g := range mc.Spec.Groups {
-		for _, s := range g.Servers {
-			if strings.ToUpper(s.Serial) == serial {
-				return recordFrom(mc.Spec.Labels, g.Labels, s, mc.Generation), nil
+	for _, name := range p.clusterNames {
+		mc, err := p.getMetalCluster(ctx, name)
+		if apierrors.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, g := range mc.Spec.Groups {
+			for _, s := range g.Servers {
+				if strings.ToUpper(s.Serial) == serial {
+					return recordFrom(mc.Spec.Labels, g.Labels, s, mc.Generation), nil
+				}
 			}
 		}
 	}
@@ -52,26 +58,31 @@ func (p *Provider) LookupBySerial(ctx context.Context, serial string) (*provider
 }
 
 // LookupByMAC finds the ServerEntry whose RemoteboardMAC matches (case-insensitive).
-// Returns ErrNotFound when no entry matches.
+// Searches all configured MetalCluster CRs in order; returns ErrNotFound when no entry matches.
 func (p *Provider) LookupByMAC(ctx context.Context, mac string) (*provider.InventoryRecord, error) {
-	mc, err := p.getMetalCluster(ctx)
-	if err != nil {
-		return nil, err
-	}
 	mac = normMAC(mac)
-	for _, g := range mc.Spec.Groups {
-		for _, s := range g.Servers {
-			if normMAC(s.RemoteboardMAC) == mac {
-				return recordFrom(mc.Spec.Labels, g.Labels, s, mc.Generation), nil
+	for _, name := range p.clusterNames {
+		mc, err := p.getMetalCluster(ctx, name)
+		if apierrors.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, g := range mc.Spec.Groups {
+			for _, s := range g.Servers {
+				if normMAC(s.RemoteboardMAC) == mac {
+					return recordFrom(mc.Spec.Labels, g.Labels, s, mc.Generation), nil
+				}
 			}
 		}
 	}
 	return nil, provider.ErrNotFound
 }
 
-func (p *Provider) getMetalCluster(ctx context.Context) (*onboardingv1alpha1.MetalCluster, error) {
+func (p *Provider) getMetalCluster(ctx context.Context, name string) (*onboardingv1alpha1.MetalCluster, error) {
 	mc := &onboardingv1alpha1.MetalCluster{}
-	if err := p.client.Get(ctx, client.ObjectKey{Name: p.clusterName}, mc); err != nil {
+	if err := p.client.Get(ctx, client.ObjectKey{Name: name}, mc); err != nil {
 		return nil, err
 	}
 	return mc, nil

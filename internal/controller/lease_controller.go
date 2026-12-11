@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -59,9 +60,9 @@ type LeaseController struct {
 	Scheme            *runtime.Scheme
 	InventoryProvider provider.InventoryProvider
 	EventRecorder     record.EventRecorder
-	// ClusterName is the metadata.name of the MetalCluster CR this controller watches.
-	// Used to filter MetalCluster watch events to the relevant CR only.
-	ClusterName string
+	// ClusterNames are the metadata.name values of the MetalCluster CRs this controller watches.
+	// Used to filter MetalCluster watch events to the relevant CRs only.
+	ClusterNames []string
 	// RedfishBaseURL overrides the Redfish endpoint base URL, used in tests.
 	// When empty, the controller uses https://<lease.Spec.IP> as the base URL.
 	RedfishBaseURL string
@@ -632,11 +633,11 @@ func (r *LeaseController) SetupWithManager(mgr ctrl.Manager) error {
 
 // metalClusterToLeases maps a MetalCluster change event to all Leases so that
 // label changes in the MetalCluster are propagated to existing BMC CRs.
-// When ClusterName is set only changes to that CR trigger re-enqueuing; when empty
+// When ClusterNames is set only changes to those CRs trigger re-enqueuing; when empty
 // any MetalCluster change does (useful when the operator manages a single cluster
 // and --cluster-name is not configured).
 func (r *LeaseController) metalClusterToLeases(ctx context.Context, obj client.Object) []reconcile.Request {
-	if r.ClusterName != "" && obj.GetName() != r.ClusterName {
+	if len(r.ClusterNames) > 0 && !slices.Contains(r.ClusterNames, obj.GetName()) {
 		return nil
 	}
 	leaseList := &dhcpshim.LeaseList{}
