@@ -14,6 +14,8 @@ import (
 	onboardingv1alpha1 "github.com/SAP-cloud-infrastructure/metal-onboarding-operator/api/v1alpha1"
 )
 
+const testClusterName = "test-cluster"
+
 func newProvider(t *testing.T, bbs ...onboardingv1alpha1.Group) *Provider {
 	t.Helper()
 	scheme := runtime.NewScheme()
@@ -21,11 +23,11 @@ func newProvider(t *testing.T, bbs ...onboardingv1alpha1.Group) *Provider {
 		t.Fatalf("add scheme: %v", err)
 	}
 	mc := &onboardingv1alpha1.MetalCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-cluster"},
+		ObjectMeta: metav1.ObjectMeta{Name: testClusterName},
 		Spec:       onboardingv1alpha1.MetalClusterSpec{Groups: bbs},
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(mc).Build()
-	return New(c, "test-cluster")
+	return New(c, []string{testClusterName})
 }
 
 func bb(entry onboardingv1alpha1.ServerEntry) onboardingv1alpha1.Group {
@@ -116,7 +118,7 @@ func TestLabelMerge(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mc := &onboardingv1alpha1.MetalCluster{
-				ObjectMeta: metav1.ObjectMeta{Name: "test-cluster"},
+				ObjectMeta: metav1.ObjectMeta{Name: testClusterName},
 				Spec: onboardingv1alpha1.MetalClusterSpec{
 					Labels: tt.globalLabels,
 					Groups: []onboardingv1alpha1.Group{
@@ -131,7 +133,7 @@ func TestLabelMerge(t *testing.T) {
 				},
 			}
 			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(mc).Build()
-			p := New(c, "test-cluster")
+			p := New(c, []string{testClusterName})
 
 			rec, err := p.LookupBySerial(context.Background(), "SER001")
 			if err != nil {

@@ -762,9 +762,9 @@ var _ = Describe("LeaseController integration tests (envtest)", func() {
 		})
 
 		r := &LeaseController{
-			Client:      k8sClient,
-			Scheme:      k8sClient.Scheme(),
-			ClusterName: clusterName,
+			Client:       k8sClient,
+			Scheme:       k8sClient.Scheme(),
+			ClusterNames: []string{clusterName},
 		}
 
 		mc := &onboardingv1alpha1.MetalCluster{
@@ -793,7 +793,7 @@ var _ = Describe("LeaseController integration tests (envtest)", func() {
 		r := &LeaseController{
 			Client: k8sClient,
 			Scheme: k8sClient.Scheme(),
-			// ClusterName intentionally empty
+			// ClusterNames intentionally empty
 		}
 
 		for _, name := range []string{"cluster-a", "cluster-b"} {

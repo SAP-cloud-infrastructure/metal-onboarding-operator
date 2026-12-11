@@ -103,7 +103,7 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	flag.StringVar(&clusterName, "cluster-name", "",
-		"Name of the MetalCluster CR to use for server inventory lookups. Required.")
+		"Comma-separated list of MetalCluster CR names to use for server inventory lookups.")
 	flag.DurationVar(&redfishProbeTimeout, "redfish-probe-timeout", 3*time.Second,
 		"Timeout for the initial unauthenticated Redfish probe used for serial number discovery.")
 	flag.StringVar(&redfishBaseURL, "redfish-base-url", "",
@@ -161,6 +161,8 @@ func main() {
 	if clusterName == "" {
 		setupLog.Info("--cluster-name not set; MetalCluster watch will trigger on any MetalCluster CR change")
 	}
+
+	clusterNames := splitComma(clusterName)
 	if bmcUserSetSetupCredentialRefName == "" {
 		setupLog.Info("--bmc-userset-setup-credential-ref-name not set; BMCUserSet creation disabled")
 	}
@@ -228,9 +230,9 @@ func main() {
 	if err := (&controller.LeaseController{
 		Client:              mgr.GetClient(),
 		Scheme:              mgr.GetScheme(),
-		InventoryProvider:   metalclusterprovider.New(mgr.GetClient(), clusterName),
+		InventoryProvider:   metalclusterprovider.New(mgr.GetClient(), clusterNames),
 		EventRecorder:       mgr.GetEventRecorderFor("lease-controller"), //nolint:staticcheck
-		ClusterName:         clusterName,
+		ClusterNames:        clusterNames,
 		RedfishProbeTimeout: redfishProbeTimeout,
 		RedfishBaseURL:      redfishBaseURL,
 		FactoryBMCUserRef:   factoryBMCUserRef,

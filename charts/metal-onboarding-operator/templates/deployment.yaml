@@ -24,8 +24,8 @@ spec:
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
         imagePullPolicy: {{ .Values.image.pullPolicy }}
         args:
-        {{- if .Values.clusterName }}
-        - --cluster-name={{ .Values.clusterName }}
+        {{- if .Values.metalClusters }}
+        - --cluster-name={{ tpl (.Values.metalClusters | join ",") . }}
         {{- end }}
         - --leader-elect={{ .Values.leaderElect }}
         {{- if .Values.redfishBaseURL }}
