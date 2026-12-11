@@ -113,6 +113,8 @@ github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211070358-bdfa0
 github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211070358-bdfa02e4ea5b/go.mod h1:1/f9Qb68GbPe2DyWqOWSg5L83uH4Kjqb0bbq1cfMdso=
 github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f h1:AzHH1953f57xUDYwV59u8PPEzQ/HLhS3Ojmlrwyb/rM=
 github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f/go.mod h1:WrqfAq5AiiOFW8PWfK5eOF1IGQhEC0GxXxPyhXq6fzs=
+github.com/ironcore-dev/metal-operator v0.8.1 h1:LEQECu98MEssH7wTpLnuAVd3UoQZWD42E7j0nIg6z3Q=
+github.com/ironcore-dev/metal-operator v0.8.1/go.mod h1:x7eOmGydQJnPZufPh+1ucUvrQkrhXzTZoicpQzlqTKE=
 github.com/joshdk/go-junit v1.0.0 h1:S86cUKIdwBHWwA6xCmFlf3RTLfVXYQfvanM5Uh+K6GE=
 github.com/joshdk/go-junit v1.0.0/go.mod h1:TiiV0PqkaNfFXjEiyjWM3XXrhVyCa1K4Zfga6W52ung=
 github.com/json-iterator/go v1.1.12 h1:PV8peI4a0ysnczrg+LtxykD8LfKY9ML6u2jnxaEnrnM=
