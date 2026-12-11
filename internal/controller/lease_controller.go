@@ -1,18 +1,5 @@
-/*
-Copyright 2026.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-*/
+// SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+// SPDX-License-Identifier: Apache-2.0
 
 package controller
 
@@ -257,7 +244,19 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 			return ctrl.Result{}, fmt.Errorf("create BMC %s: %w", rec.ServerName, err)
 		}
 	} else {
-		// BMC already exists — only update labels and handoff annotations.
+		// BMC already exists — sync labels, annotations, and spec fields from inventory.
+
+		// spec.access is immutable (CEL: self == oldSelf). Log a warning if the OOB IP
+		// has drifted so an operator can intervene; the BMC must be deleted manually
+		// and re-created to pick up the new IP.
+		if bmc.Spec.Endpoint != nil && bmc.Spec.Endpoint.IP != oobIP {
+			logf.FromContext(ctx).Info("BMC OOB IP has changed but spec.access is immutable; delete and recreate the BMC to apply the new IP",
+				"name", rec.ServerName,
+				"currentIP", bmc.Spec.Endpoint.IP.String(),
+				"desiredIP", oobIP.String(),
+			)
+		}
+
 		patch := client.MergeFrom(bmc.DeepCopy())
 		if bmc.Labels == nil {
 			bmc.Labels = map[string]string{}
@@ -271,6 +270,9 @@ func (r *LeaseController) reconcileBMC(ctx context.Context, log logr.Logger, lea
 		bmc.Annotations[annotationInventoryGeneration] = strconv.FormatInt(rec.InventoryGeneration, 10)
 		if managerType != "" {
 			bmc.Annotations[annotationManagerType] = managerType
+		}
+		if rec.BMCHostname != "" {
+			bmc.Spec.Hostname = &rec.BMCHostname
 		}
 		if err := r.Patch(ctx, bmc, patch); err != nil {
 			return ctrl.Result{}, fmt.Errorf("patch BMC %s: %w", rec.ServerName, err)

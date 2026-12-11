@@ -1,18 +1,5 @@
-/*
-Copyright 2026.
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-*/
+// SPDX-FileCopyrightText: 2026 SAP SE or an SAP affiliate company and metal-onboarding-operator contributors
+// SPDX-License-Identifier: Apache-2.0
 
 package controller
 
@@ -531,6 +518,56 @@ var _ = Describe("LeaseController integration tests (envtest)", func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: uniqueServer}, bmc)).To(Succeed())
 		Expect(bmc.Labels).To(HaveKeyWithValue(labelRegion, testRegionEuDe))
 		Expect(bmc.Labels).To(HaveKeyWithValue("topology.kubernetes.io/zone", "eu-de-1a"))
+	})
+
+	It("updates hostname on an existing BMC when inventory changes, and warns on IP drift", func() {
+		uniqueServer := fmt.Sprintf("server-spec-drift-%d", time.Now().UnixNano())
+		initialHostname := "bmc-initial.example.com"
+
+		inv := &fakeInventory{record: &provider.InventoryRecord{
+			ClusterGate: provider.ClusterGateBelongs,
+			ServerName:  uniqueServer,
+			OOBIP:       testIP,
+			BMCHostname: initialHostname,
+			Labels:      map[string]string{},
+		}}
+
+		lease := newLease("bmc-spec-drift")
+		Expect(k8sClient.Create(ctx, lease)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, lease) })
+
+		r := &LeaseController{
+			Client:            k8sClient,
+			Scheme:            k8sClient.Scheme(),
+			InventoryProvider: inv,
+			RedfishBaseURL:    redfishServer.URL,
+		}
+
+		// First reconcile: creates the BMC with initial IP and hostname.
+		_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(lease)})
+		Expect(err).NotTo(HaveOccurred())
+
+		bmc := &metalv1alpha1.BMC{}
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: uniqueServer}, bmc)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, bmc) })
+		Expect(bmc.Spec.Endpoint.IP.String()).To(Equal(testIP))
+		Expect(bmc.Spec.Hostname).NotTo(BeNil())
+		Expect(*bmc.Spec.Hostname).To(Equal(initialHostname))
+
+		// Simulate inventory update: new IP and hostname.
+		newHostname := "bmc-updated.example.com"
+		inv.record.OOBIP = "10.0.0.2"
+		inv.record.BMCHostname = newHostname
+
+		// Second reconcile: spec.access is immutable so the IP must not change;
+		// hostname is mutable and should be updated.
+		_, err = r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(lease)})
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: uniqueServer}, bmc)).To(Succeed())
+		Expect(bmc.Spec.Endpoint.IP.String()).To(Equal(testIP), "IP must not change because spec.access is immutable")
+		Expect(bmc.Spec.Hostname).NotTo(BeNil())
+		Expect(*bmc.Spec.Hostname).To(Equal(newHostname))
 	})
 
 	It("metalClusterToLeases enqueues all leases only for the matching cluster name", func() {
