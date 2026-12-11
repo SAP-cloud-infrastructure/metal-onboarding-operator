@@ -41,6 +41,26 @@ spec:
         - --bmc-userset-rotation-period={{ .Values.bmcUserSet.rotationPeriod }}
         - --bmc-userset-credential-secret-namespace={{ .Values.bmcUserSet.credentialSecretNamespace }}
         {{- end }}
+        {{- if .Values.bmcCertificate.signerName }}
+        - --bmc-certificate-signer-name={{ .Values.bmcCertificate.signerName }}
+        - --bmc-certificate-renewal-window={{ .Values.bmcCertificate.renewalWindow }}
+        - --bmc-certificate-auto-approve={{ .Values.bmcCertificate.autoApprove }}
+        {{- if .Values.bmcCertificate.csrSubject.organization }}
+        - --bmc-certificate-org={{ .Values.bmcCertificate.csrSubject.organization }}
+        {{- end }}
+        {{- if .Values.bmcCertificate.csrSubject.organizationalUnit }}
+        - --bmc-certificate-org-unit={{ .Values.bmcCertificate.csrSubject.organizationalUnit }}
+        {{- end }}
+        {{- if .Values.bmcCertificate.csrSubject.country }}
+        - --bmc-certificate-country={{ .Values.bmcCertificate.csrSubject.country }}
+        {{- end }}
+        {{- if .Values.bmcCertificate.csrSubject.state }}
+        - --bmc-certificate-state={{ .Values.bmcCertificate.csrSubject.state }}
+        {{- end }}
+        {{- if .Values.bmcCertificate.csrSubject.city }}
+        - --bmc-certificate-city={{ .Values.bmcCertificate.csrSubject.city }}
+        {{- end }}
+        {{- end }}
         env:
         {{- if .Values.remoteAPIServer }}
         - name: KUBECONFIG
