@@ -6,7 +6,7 @@ require (
 	github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261208164530-2687f784c38e
 	github.com/go-logr/logr v1.4.4
 	github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211070358-bdfa02e4ea5b
-	github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f
+	github.com/ironcore-dev/metal-operator v0.8.1
 	github.com/onsi/ginkgo/v2 v2.36.0
 	github.com/onsi/gomega v1.45.0
 	k8s.io/api v0.37.4
