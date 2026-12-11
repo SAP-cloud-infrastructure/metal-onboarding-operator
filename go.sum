@@ -109,6 +109,8 @@ github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261210150546-968d6c4c55ce h1:m2W3upWbdLB5F26bt/jvjkexkzpFQA8yDXUmaCrbfrs=
 github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261210150546-968d6c4c55ce/go.mod h1:456JBrs3VMY0naA5l4R2pptY8umcBvxDJgmhaxndPug=
+github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211070358-bdfa02e4ea5b h1:FWRF+82r/++4zxqQAEjNj13cGeIW6EgVjGE1vUAgquM=
+github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211070358-bdfa02e4ea5b/go.mod h1:1/f9Qb68GbPe2DyWqOWSg5L83uH4Kjqb0bbq1cfMdso=
 github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f h1:AzHH1953f57xUDYwV59u8PPEzQ/HLhS3Ojmlrwyb/rM=
 github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f/go.mod h1:WrqfAq5AiiOFW8PWfK5eOF1IGQhEC0GxXxPyhXq6fzs=
 github.com/joshdk/go-junit v1.0.0 h1:S86cUKIdwBHWwA6xCmFlf3RTLfVXYQfvanM5Uh+K6GE=
