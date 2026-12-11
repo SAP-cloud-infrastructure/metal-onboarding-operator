@@ -112,7 +112,8 @@ func main() {
 	flag.StringVar(&redfishBaseURL, "redfish-base-url", "",
 		"Override Redfish endpoint base URL (e.g. https://fake-redfish for local dev). When empty, uses https://<lease-IP>.")
 	flag.StringVar(&factoryBMCUserRef, "bmc-factory-user-ref", "",
-		"Name of a BMCUser CR whose Status.BootstrapSecretRef holds factory credentials for authenticated Redfish probes (HPE, Lenovo). When empty, only unauthenticated probes are attempted.")
+		"Name of a BMCUser CR whose Status.BootstrapSecretRef holds factory credentials for "+
+			"authenticated Redfish probes (HPE, Lenovo). When empty, only unauthenticated probes are attempted.")
 	flag.StringVar(&bmcUserSetSetupCredentialRefName, "bmc-userset-setup-credential-ref-name", "",
 		"Name of the Secret (in --bmc-userset-setup-credential-ref-namespace) holding the factory BMC credential "+
 			"used to bootstrap new BMCUserSets. When empty, no BMCUserSet is created.")
