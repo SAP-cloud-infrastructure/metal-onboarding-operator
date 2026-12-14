@@ -4,10 +4,21 @@ SPDX-License-Identifier: Apache-2.0
 -->
 
 # metal-onboarding-operator
-// TODO(user): Add simple overview of use/purpose
+
+A Kubernetes operator that automates bare-metal server onboarding by watching DHCP Lease CRs
+and creating BMC resources for newly discovered servers.
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+
+`metal-onboarding-operator` reconciles `dhcp.metal.ironcore.dev/v1alpha1` Lease CRs (emitted by the
+MetalDHCP server when a server PXE-boots) against a static server inventory held in `MetalCluster`
+CRs.  For each new Lease the controller:
+
+1. Probes the BMC via Redfish to retrieve the chassis serial number.
+2. Looks up the server in the `MetalCluster` inventory by serial (falling back to MAC address).
+3. Creates a `metal-operator` `BMC` CR and a `BMCUserSet` CR, labelled with the inventory data.
+4. Annotates the `BMC` CR with `onboarding.metal.ironcore.dev/bootstrap=true` to hand off to
+   `metal-maintenance-operator` for the remaining provisioning phases.
 
 ## Getting Started
 
@@ -116,7 +127,17 @@ previously added to 'dist/chart/values.yaml' or 'dist/chart/manager/manager.yaml
 is manually re-applied afterwards.
 
 ## Contributing
-// TODO(user): Add detailed information on how you would like others to contribute to this project
+
+We welcome contributions via GitHub pull requests.
+
+1. Fork the repository and create a feature branch off `main`.
+2. Make your changes, run `make lint-fix test` locally, and ensure all tests pass.
+3. Open a pull request against `main` — the CI pipeline will run linting, unit tests, and e2e tests.
+4. Address review feedback; a maintainer will merge once approved.
+
+Please follow the existing code style (enforced by `golangci-lint`) and adhere to the
+[Kubebuilder API conventions](https://book.kubebuilder.io/reference/good-practices.html).
+For significant changes, open an issue first to discuss the approach.
 
 **NOTE:** Run `make help` for more information on all potential `make` targets
 
