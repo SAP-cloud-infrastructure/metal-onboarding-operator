@@ -3,7 +3,7 @@ module github.com/SAP-cloud-infrastructure/metal-onboarding-operator
 go 1.27.0
 
 require (
-	github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261214083329-0726d2681ed9
+	github.com/SAP-cloud-infrastructure/metaldhcp v0.0.0-20261230102644-105211c2ce55
 	github.com/go-logr/logr v1.4.4
 	github.com/ironcore-dev/metal-maintenance-operator v0.1.1-0.20261211102237-ff949d894785
 	github.com/ironcore-dev/metal-operator v0.8.1-0.20261210143135-085d893db67f
