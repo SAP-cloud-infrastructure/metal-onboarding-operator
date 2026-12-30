@@ -21,3 +21,7 @@ jobs:
         run: helm lint ./charts/metal-onboarding-operator
       - name: Render
         run: helm template metal-onboarding-operator ./charts/metal-onboarding-operator --set clusterName=test-cluster
+      - name: Render CRD toggle
+        run: |
+          test "$(helm template metal-onboarding-operator ./charts/metal-onboarding-operator --set clusterName=test-cluster | grep -c '^kind: CustomResourceDefinition')" -eq 1
+          test "$(helm template metal-onboarding-operator ./charts/metal-onboarding-operator --set clusterName=test-cluster --set crd.enabled=false | grep -c '^kind: CustomResourceDefinition')" -eq 0

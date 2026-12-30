@@ -78,20 +78,19 @@ jobs:
           IMAGE_TAG=sha-$(echo ${{ github.sha }} | cut -c1-7)
           yq -i '.image.tag = "'$IMAGE_TAG'"' charts/metal-onboarding-operator/values.yaml
 
-      - name: Package Helm chart
-        run: |
-          helm package charts/metal-onboarding-operator --version ${{ steps.chart_version.outputs.version }}
-
-      - name: Prepare -crds variant (CRDs in templates)
-        run: |
-          if ls charts/metal-onboarding-operator/crds/*.yaml 2>/dev/null; then
-            cp charts/metal-onboarding-operator/crds/*.yaml charts/metal-onboarding-operator/templates/
-            rm charts/metal-onboarding-operator/crds/*.yaml
-          fi
-
       - name: Package Helm chart with CRDs in templates
         run: |
           helm package charts/metal-onboarding-operator --version ${{ steps.chart_version.outputs.version }}-crds
+
+      - name: Prepare CRDs folder
+        run: |
+          mkdir -p charts/metal-onboarding-operator/crds
+          cp config/crd/bases/*.yaml charts/metal-onboarding-operator/crds/
+          rm -rf charts/metal-onboarding-operator/templates/crd
+
+      - name: Package Helm chart with CRDs in crds folder
+        run: |
+          helm package charts/metal-onboarding-operator --version ${{ steps.chart_version.outputs.version }}
 
       - name: Log in to GitHub Container Registry
         run: |
