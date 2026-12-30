@@ -47,7 +47,12 @@ help: ## Display this help.
 .PHONY: manifests
 manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
 	"$(CONTROLLER_GEN)" rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases output:rbac:artifacts:config=charts/metal-onboarding-operator/rbac
-	cp config/crd/bases/*.yaml charts/metal-onboarding-operator/crds/
+	@mkdir -p charts/metal-onboarding-operator/templates/crd
+	@for crd in config/crd/bases/*.yaml; do \
+		{ echo '{{- if .Values.crd.enabled }}'; \
+		  awk '{ print } !done && /^  annotations:$$/ { print "    {{- if .Values.crd.keep }}"; print "    \"helm.sh/resource-policy\": keep"; print "    {{- end }}"; done = 1 }' "$$crd"; \
+		  echo '{{- end }}'; } > "charts/metal-onboarding-operator/templates/crd/$$(basename "$$crd")"; \
+	done
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
